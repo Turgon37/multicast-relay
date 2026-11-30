@@ -21,6 +21,67 @@ Pull requests run validation through `CI` and `Chart CI`.
 - Renovate opens dependency update PRs but does not publish releases.
 - The Docker image also ships `ssdp-discover` as a small SSDP/multicast debug helper.
 
+## Release workflow
+
+The Docker image and the Helm chart use related but independent release
+streams. Releases should go through a pull request and the required `CI` and
+`Chart CI` checks.
+
+### Pre-release validation
+
+After changes are merged to `master`, changes to the Docker build or runtime
+files publish disposable validation images automatically:
+
+```text
+ghcr.io/turgon37/multicast-relay:rc
+ghcr.io/turgon37/multicast-relay:rc-<commit-sha>
+```
+
+The RC workflow can also be started manually from GitHub Actions.
+
+### Official Docker image
+
+Once the release commit is on `master`, create and push a `vMAJOR.MINOR.PATCH`
+tag. The tag version becomes the Docker image version:
+
+```sh
+git tag v1.0.11
+git push origin v1.0.11
+```
+
+The Docker workflow validates the tag, builds and pushes the versioned image
+plus the matching major/minor and `latest` tags, signs the image, and creates
+the GitHub release. Do not publish the image manually.
+
+The same workflow prepares a chart bump branch and pull request. It requires a
+`RELEASE_BOT_TOKEN` repository secret with permission to create pull requests;
+the default `GITHUB_TOKEN` may not have that permission. If the secret is
+missing, the branch is still pushed and the chart pull request must be opened
+manually.
+
+### Helm chart
+
+The chart is published after the chart bump pull request is merged into
+`master`. The Helm workflow lints and packages the chart, publishes it as an
+OCI artifact, signs it, and creates a GitHub release named
+`chart-v<chart-version>`.
+
+Chart versions are independent from Docker image versions. For a chart change,
+increment `version` in `chart/Chart.yaml` and keep these values synchronized:
+
+- `appVersion` and `image.tag`;
+- the Artifact Hub image metadata;
+- `chart/README.md` and the corresponding `CHANGELOG.md` entry.
+
+Validate a chart change locally with:
+
+```sh
+helm lint chart --values chart/ci/lint-values.yaml
+```
+
+Do not create or push a `chart-v...` tag manually; the Helm workflow creates
+the chart release after publishing the OCI artifact.
+
 Recommended GitHub branch protection for `master`:
 
 - Require pull requests before merging.
@@ -54,7 +115,7 @@ that IP forwarding is enabled (`echo 1 > /proc/sys/net/ipv4/ip_forward`) and
 that no firewalling is in place that would prevent connections being
 established.
 
-`usage: multicast-relay.py [-h] --interfaces INTERFACE INTERFACE [INTERFACE ...] [--noTransmitInterfaces INTERFACE ...] [-ifFilter IFFILTER] [--relay BROADCAST_OR_MULTICAST:PORT [BROADCAST_OR_MULTICAST:PORT ...]] [--noMDNS] [--noSSDP] [--noSonosDiscovery] [--oneInterface] [--homebrewNetifaces] [--transmitUdp] [--receiveUdp] [--receiveLocalOutgoing] [--wait] [--listen REMOTE_ADDRESS [REMOTE_ADDRESS ...]] [--remote REMOTE_ADDRESS] [--remotePort PORT] [--remoteRetry SECS] [--metrics-port PORT] [--foreground] [--logfile FILE] [--verbose] [--debug]`
+`usage: multicast-relay.py [-h] --interfaces INTERFACE INTERFACE [INTERFACE ...] [--noTransmitInterfaces INTERFACE ...] [-ifFilter IFFILTER] [--relay BROADCAST_OR_MULTICAST:PORT [BROADCAST_OR_MULTICAST:PORT ...]] [--noMDNS] [--noSSDP] [--noSonosDiscovery] [--oneInterface] [--homebrewNetifaces] [--transmitUdp] [--receiveUdp] [--receiveLocalOutgoing] [--mdnsInspect] [--mdnsDecode PROTOCOL [PROTOCOL ...]] [--wait] [--listen REMOTE_ADDRESS [REMOTE_ADDRESS ...]] [--remote REMOTE_ADDRESS] [--remotePort PORT] [--remoteRetry SECS] [--metrics-port PORT] [--foreground] [--logfile FILE] [--verbose] [--debug]`
 
 `--interfaces` specifies the >= 2 interfaces that you desire to listen to and
 relay between. You can specify an interface by name, by IP address, or by
@@ -72,6 +133,15 @@ discover device(s) that are in the same guest room. See example file
 `--relay` specifies additional broadcast or multicast addresses to relay.
 
 `--noMDNS` disables mDNS relaying.
+
+`--mdnsInspect` logs the RFC DNS fields of mDNS packets when debug logging is
+enabled.
+
+`--mdnsDecode PROTOCOL [PROTOCOL ...]` enables protocol-specific mDNS
+decoders. The option can be repeated and currently supports
+`spotify-connect`, which decodes the DNS-SD PTR/SRV/TXT/A/AAAA records and
+logs the device attributes as JSON (use `--verbose` to show the entries).
+Use `all` to enable every available decoder.
 
 `--noSSDP` disables SSDP relaying.
 

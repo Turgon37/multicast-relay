@@ -7,7 +7,15 @@ Releases use Git tags in the `vMAJOR.MINOR.PATCH` format. A tag such as
 
 ## [Unreleased]
 
-No changes yet.
+No unreleased changes.
+
+## [1.3.1] - 2026-11-30
+
+Chart version `1.3.1`, using multicast-relay image version `1.0.11`.
+
+- Add an extensible mDNS decoder registry with Spotify Connect DNS-SD support.
+- Add repeatable `--mdnsDecode` CLI values and Helm configuration for protocol decoders.
+- Decode Spotify Connect PTR, SRV, TXT, A and AAAA records into structured log output.
 
 ## [1.3.0] - 2026-10-06
 
