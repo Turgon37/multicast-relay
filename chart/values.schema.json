@@ -118,6 +118,13 @@
         "mdnsInspect": {
           "type": "boolean"
         },
+        "mdnsDecode": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["spotify-connect", "all"]
+          }
+        },
         "noRemoteRelay": {
           "type": "boolean"
         },
@@ -143,6 +150,7 @@
         "receiveUdp",
         "receiveLocalOutgoing",
         "mdnsInspect",
+        "mdnsDecode",
         "noRemoteRelay",
         "verbose",
         "debug",

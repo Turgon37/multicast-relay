@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 import ctypes
+import mdns
 
 # Al Smith <ajs@aeschi.eu> January 2018
 # https://github.com/alsmith/multicast-relay
@@ -263,7 +264,7 @@ class PacketRelay():
                  oneInterface, homebrewNetifaces, ifNameStructLen, allowNonEther,
                  ssdpUnicastAddr, mdnsForceUnicast, masquerade, listen, remote,
                  remotePort, remoteRetry, noRemoteRelay, aes, debug, udp, receiveUdp,
-                 receiveLocalOutgoing, mdnsInspect, logger, metrics):
+                 receiveLocalOutgoing, mdnsInspect, logger, metrics, mdnsDecoders=None):
         self.interfaces = interfaces
         self.noTransmitInterfaces = noTransmitInterfaces or []
 
@@ -283,6 +284,7 @@ class PacketRelay():
         self.receiveUdp = receiveUdp
         self.receiveLocalOutgoing = receiveLocalOutgoing
         self.mdnsInspect = mdnsInspect
+        self.mdnsDecoders = mdns.create_decoders(mdnsDecoders)
         self.running = True
 
         self.nif = Netifaces(homebrewNetifaces, ifNameStructLen)
@@ -860,6 +862,18 @@ class PacketRelay():
         return ' '.join(parts)
 
     @staticmethod
+    def parseMdnsPacket(data):
+        return mdns.parse_mdns_packet(data)
+
+    @staticmethod
+    def decodeMdns(data, decoders):
+        return mdns.decode_mdns(data, decoders)
+
+    @staticmethod
+    def mdnsProtocolDescription(data, decoders):
+        return mdns.protocol_description(data, decoders)
+
+    @staticmethod
     def packetDescription(data):
         if isinstance(data, str):
             data = data.encode('latin-1')
@@ -1157,6 +1171,14 @@ class PacketRelay():
                                                                PacketRelay.mdnsDescription(data[ipHeaderLength+8:])))
             except ValueError as e:
                 self.logger.debug('mDNS parse failed on %s: %s' % (receivingInterface or receivingSource, str(e)))
+
+        if getattr(self, 'mdnsDecoders', None) and (srcPort == PacketRelay.MDNS_MCAST_PORT or dstPort == PacketRelay.MDNS_MCAST_PORT):
+            try:
+                description = PacketRelay.mdnsProtocolDescription(data[ipHeaderLength+8:], self.mdnsDecoders)
+                if description:
+                    self.logger.info('mDNS received on %s: %s' % (receivingInterface or receivingSource, description))
+            except ValueError as e:
+                self.logger.debug('mDNS protocol decode failed on %s: %s' % (receivingInterface or receivingSource, str(e)))
 
         if receivingSource != 'remote' and self.isOwnUdpPacket(srcAddr, srcPort):
             self.metrics.packetDropped('own_udp_packet')
@@ -1637,6 +1659,9 @@ def main():
                         help='Receive locally generated multicast packets using AF_PACKET sockets.')
     parser.add_argument('--mdnsInspect', action='store_true',
                         help='Inspect mDNS packets and log RFC DNS fields (QR, OPCODE, QNAME, QTYPE).')
+    parser.add_argument('--mdnsDecode', dest='mdnsDecoders', nargs='+', action='append',
+                        choices=list(mdns.decoder_names()) + ['all'], metavar='PROTOCOL',
+                        help='Decode selected mDNS protocol(s), repeatable; available: %s.' % ', '.join(mdns.decoder_names()))
     parser.add_argument('--masquerade', nargs='+',
                         help='Masquerade outbound packets from these interface(s).')
     parser.add_argument('--wait', action='store_true',
@@ -1735,7 +1760,8 @@ def main():
                               receiveLocalOutgoing = args.receiveLocalOutgoing,
                               mdnsInspect          = args.mdnsInspect,
                               logger               = logger,
-                              metrics              = metrics)
+                              metrics              = metrics,
+                              mdnsDecoders         = args.mdnsDecoders)
 
     def stopHandler(signum, frame):
         logger.info('Received signal %d, stopping relay' % signum)

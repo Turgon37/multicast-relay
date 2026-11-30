@@ -7,6 +7,7 @@ on:
     paths:
       - Dockerfile
       - multicast-relay.py
+      - mdns.py
       - ssdpDiscover.py
   workflow_dispatch:
 

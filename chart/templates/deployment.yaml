@@ -80,6 +80,12 @@ spec:
             {{- if .Values.relay.mdnsInspect }}
             - --mdnsInspect
             {{- end }}
+            {{- with .Values.relay.mdnsDecode }}
+            - --mdnsDecode
+            {{- range . }}
+            - {{ . | quote }}
+            {{- end }}
+            {{- end }}
             {{- if .Values.relay.noRemoteRelay }}
             - --noRemoteRelay
             {{- end }}

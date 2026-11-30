@@ -5,8 +5,10 @@ on:
     paths:
       - Dockerfile
       - multicast-relay.py
+      - mdns.py
       - ssdpDiscover.py
       - test_PacketRelay.py
+      - test_mdns.py
       - test_ssdpDiscover.py
       - requirements-dev.txt
       - ruff.toml
@@ -57,15 +59,15 @@ jobs:
         run: python -m pip install --upgrade pip -r requirements-dev.txt
 
       - name: Run ruff
-        run: python -m ruff check ssdpDiscover.py test_ssdpDiscover.py
+        run: python -m ruff check mdns.py ssdpDiscover.py test_mdns.py test_ssdpDiscover.py
 
       - name: Run unit tests
-        run: python -m pytest -q test_PacketRelay.py test_ssdpDiscover.py
+        run: python -m pytest -q test_PacketRelay.py test_mdns.py test_ssdpDiscover.py
 
       - name: Check Python syntax
         env:
           PYTHONPYCACHEPREFIX: /tmp/pycache
-        run: python -m py_compile multicast-relay.py ssdpDiscover.py test_PacketRelay.py test_ssdpDiscover.py
+        run: python -m py_compile multicast-relay.py mdns.py ssdpDiscover.py test_PacketRelay.py test_mdns.py test_ssdpDiscover.py
 
   docker-build:
     runs-on: ubuntu-latest
